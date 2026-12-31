@@ -1,0 +1,9 @@
+# 측정 데이터와 현장 사진은 올리지 않음
+*.csv
+*.xlsx
+*.jpg
+*.jpeg
+*.png
+*.heic
+.DS_Store
+Thumbs.db
