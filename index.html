@@ -1,0 +1,623 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>배관/장치 두께 측정</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a field tool for inspectors, gloves-on simple
+   IDEA a UT thickness survey sheet: the photo is the isometric, numbered points carry the readings
+   PICTURE the pipe photo itself, large, with numbered status markers and values on it
+   COLOUR white ground, ink #101418 header band, safety yellow on the key figure, green/amber/red status
+   TYPE Manrope for figures + IBM Plex Sans KR for Korean text
+   LAYOUT laptop: photo left 60%, summary/points/info right; phone: photo, tools, summary, points, info */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1317);--ink:light-dark(#101418,#eef1f4);--mut:light-dark(#5a646e,#9aa4ae);--line:light-dark(#e2e6ea,#2a3138);--panel:light-dark(#f4f6f8,#171c21);--hi:#ffd84a;--ok:light-dark(#1b7a43,#4cc47e);--warn:light-dark(#b06800,#f2a93b);--bad:light-dark(#c81d33,#ff5a6e);--okf:#1f8a4c;--warnf:#e08f00;--badf:#d7263d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,"IBM Plex Sans KR",system-ui,sans-serif;overflow-x:clip}
+.pad{padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:#101418;z-index:30}
+.bar{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:#101418;color:#fff;display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-block:10px}
+.bar h1{font-size:19px;margin:0;font-weight:800;letter-spacing:-.01em;display:flex;align-items:center;gap:10px;margin-right:auto}
+.bar h1::before{content:"";flex-shrink:0;width:14px;height:14px;border-radius:50%;background:var(--hi);box-shadow:0 0 0 4px rgba(255,216,74,.25)}
+.mode{font-size:13px;color:#b9c2cb;white-space:nowrap}
+button,.btn{font:inherit;font-size:15px;font-weight:700;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-height:44px;padding:0 16px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+button:hover{border-color:var(--mut)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--hi);outline-offset:1px}
+button:active{transform:translateY(1px)}
+.pri{background:var(--hi);color:#101418;border-color:var(--hi)}
+.pri:hover{border-color:#101418}
+.bar button{border-color:#3a434c;background:#1c232a;color:#fff}
+.bar .pri{background:var(--hi);color:#101418;border-color:var(--hi)}
+.ghost{background:transparent}
+.danger{color:var(--bad)}
+button:disabled{opacity:.45;cursor:not-allowed}
+main{padding-block:20px 120px}
+h2{font-size:clamp(28px,4vw,40px);line-height:1.08;letter-spacing:-.02em;margin:0 0 4px;font-weight:800}
+.sub{color:var(--mut);margin:0 0 18px}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(20px,4vw,56px);align-items:center;padding-block:clamp(16px,4vw,48px)}
+.hero svg{width:100%;height:auto;display:block}
+.hero ol{padding-left:20px;margin:16px 0 22px;color:var(--mut)}
+.hero ol li{margin:4px 0}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+.card{border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--bg);text-align:left;padding:0;display:block;min-height:0;font-weight:400;white-space:normal}
+.card .th{position:relative;aspect-ratio:4/3;background:var(--panel)}
+.card .th img{width:100%;height:100%;object-fit:cover;display:block}
+.card .th i{position:absolute;width:10px;height:10px;border-radius:50%;border:2px solid #fff;transform:translate(-50%,-50%)}
+.card .cb{padding:12px 14px}
+.card .tt{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.card b{display:block;font-size:17px;overflow-wrap:anywhere}
+.card small{color:var(--mut);font-size:13px}
+.card .kv{margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.card .kv .lossv{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums}
+.card .kv strong{font-size:20px;font-variant-numeric:tabular-nums}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:700;border-radius:99px;padding:3px 10px;white-space:nowrap;background:var(--panel)}
+.chip::before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.c-ok{color:var(--ok)}.c-warn{color:var(--warn)}.c-bad{color:var(--bad)}.c-none{color:var(--mut)}
+.dtop{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.dtop h2{font-size:clamp(24px,3.4vw,34px);margin:0;overflow-wrap:anywhere}
+.dgrid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:24px;align-items:start}
+.stage{background:#0b0e11;border-radius:14px;overflow:auto;max-height:74svh;display:grid;place-items:start center;overscroll-behavior:contain}
+.photo{position:relative;cursor:crosshair;user-select:none;-webkit-user-select:none;line-height:0}
+.photo img{width:100%;display:block;pointer-events:none}
+.mk{position:absolute;width:30px;height:30px;min-height:0;padding:0;border-radius:50%;border:2px solid #fff;transform:translate(-50%,-50%);color:#fff;font:800 13px Manrope,sans-serif;touch-action:none;box-shadow:0 1px 4px rgba(0,0,0,.5);cursor:grab}
+.mk span{position:absolute;left:calc(100% + 4px);top:50%;transform:translateY(-50%);background:rgba(16,20,24,.88);color:#fff;border-radius:6px;padding:2px 6px;font-size:13px;line-height:1.3;white-space:nowrap;pointer-events:none;text-align:left}
+.mk span em{display:block;font:500 12px/1.3 "IBM Plex Sans KR",sans-serif;font-style:normal;color:#ffe48a;max-width:150px;overflow:hidden;text-overflow:ellipsis}
+.mk.ok{background:var(--okf)}.mk.warn{background:var(--warnf)}.mk.bad{background:var(--badf)}.mk.none{background:#101418;border-color:var(--hi)}
+.mk.on{outline:3px solid var(--hi);outline-offset:2px;z-index:2}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px}
+.tools .hint{color:var(--mut);font-size:14px;margin-right:auto}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{border:0;border-radius:0;min-width:48px;padding:0 10px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.sum{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) minmax(0,1fr);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:18px}
+.sum div{padding:12px 14px;border-left:1px solid var(--line)}
+.sum div:first-child{border-left:0;background:var(--hi);color:#101418}
+.sum small{display:block;font-size:13px;font-weight:600;opacity:.75}
+.sum strong{font-size:clamp(22px,2.6vw,30px);font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sum em{font-style:normal;font-size:13px;display:block}
+h3{font-size:18px;margin:22px 0 8px;display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+h3 small{font-weight:400;color:var(--mut);font-size:13px}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{font-size:13px;color:var(--mut);font-weight:600;text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:9px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+th.n{text-align:right}
+tbody tr{cursor:pointer}
+tbody tr:hover{background:var(--panel)}
+tr.on{background:color-mix(in srgb,var(--hi) 22%,transparent)!important}
+.num{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;color:#fff;font-weight:800;font-size:12px}
+.num.ok{background:var(--okf)}.num.warn{background:var(--warnf)}.num.bad{background:var(--badf)}.num.none{background:#101418}
+.empty{color:var(--mut);padding:14px 0;font-size:15px}
+.form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px;margin-top:8px}
+.form label{display:grid;gap:4px;font-size:13px;font-weight:600;color:var(--mut)}
+.form .w{grid-column:1/-1}
+input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid color-mix(in srgb,var(--mut) 55%,transparent);border-radius:9px;min-height:44px;padding:8px 10px;width:100%}
+.hintline{font-size:13px;color:var(--mut);margin:6px 0 0}
+details{border-top:1px solid var(--line);margin-top:18px;padding-top:4px}
+summary{font-size:18px;font-weight:700;padding:10px 0;cursor:pointer}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -8px 30px rgba(0,0,0,.18);padding-top:14px;padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}
+.sheet .in{max-width:560px;margin:0 auto;display:grid;gap:10px}
+.sh-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.sh-h b{font-size:20px}
+.sh-h span{font-size:13px;color:var(--mut)}
+.tin{display:flex;align-items:center;gap:10px}
+.tin input{font:800 30px Manrope,sans-serif;min-height:60px;letter-spacing:-.02em}
+.tin em{font-style:normal;font-weight:700;color:var(--mut)}
+.clk{display:flex;gap:6px;flex-wrap:wrap}
+.clk button{min-height:38px;padding:0 12px;font-size:14px}
+.clk button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.prev{font-size:15px;font-weight:700;min-height:22px}
+.sh-b{display:flex;gap:8px}
+.sh-b .pri{margin-left:auto;min-width:120px}
+.selbar{position:fixed;left:0;right:0;bottom:0;z-index:35;background:var(--bg);border-top:1px solid var(--line);box-shadow:0 -8px 30px rgba(0,0,0,.15);padding-top:12px;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+.selbar .in{max-width:1240px;margin:0 auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.selbar #selCount{margin-right:auto;font-weight:700;font-size:15px}
+@media(max-width:600px){.selbar #selMake{flex:1}}
+.card.pickable{cursor:pointer}
+.card.on{outline:3px solid var(--hi);outline-offset:-1px}
+.card .pick{position:absolute;top:10px;left:10px;z-index:1;width:30px;height:30px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.35);display:grid;place-items:center;color:transparent;font-weight:800;font-size:16px}
+.card.on .pick{background:var(--hi);border-color:var(--hi);color:#101418}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(24px + env(safe-area-inset-bottom,0px));z-index:50;background:#101418;color:#fff;border-radius:12px;padding:10px 12px 10px 16px;display:flex;gap:12px;align-items:center;max-width:calc(100% - 32px);font-size:15px}
+.toast button{min-height:36px;background:transparent;color:var(--hi);border-color:#3a434c}
+.note{font-size:13px;color:var(--mut);margin-top:24px}
+@media(max-width:900px){.dgrid{grid-template-columns:minmax(0,1fr)}.stage{max-height:62svh}}
+@media(max-width:720px){.hero{grid-template-columns:minmax(0,1fr)}.hero svg{order:-1;max-height:240px}}
+@media(max-width:600px){.form{grid-template-columns:minmax(0,1fr)}.sum strong{font-size:22px}.mode{display:none}table{font-size:14px}th,td{padding:7px 5px}.bar h1{font-size:17px}}
+@media(max-width:440px){.bar{gap:8px;flex-wrap:nowrap}.bar h1{font-size:15px;gap:8px;white-space:nowrap}.bar h1::before{width:11px;height:11px;box-shadow:0 0 0 3px rgba(255,216,74,.25)}.bar button{padding-inline:12px;white-space:nowrap}}
+@media(prefers-reduced-motion:no-preference){.sheet{animation:up .18s ease-out}@keyframes up{from{transform:translateY(30px);opacity:0}}}
+</style>
+
+<header class="bar pad">
+  <h1 id="home" role="link" tabindex="0" style="cursor:pointer">배관/장치 두께 측정</h1>
+  <span class="mode" id="mode">연결 중…</span>
+  <button class="pri" id="btnCam">사진 촬영</button>
+  <button id="btnAlb">앨범</button>
+</header>
+
+<main class="pad">
+  <section id="listView"><p class="empty">불러오는 중…</p></section>
+  <section id="detailView" hidden></section>
+</main>
+
+<form id="sheet" class="sheet pad" hidden autocomplete="off">
+  <div class="in">
+    <div class="sh-h"><b id="shTitle">포인트</b><span id="shRef"></span></div>
+    <div class="tin"><input id="shT" type="text" inputmode="decimal" placeholder="0.00" aria-label="측정 두께 (mm)"><em>mm</em></div>
+    <div class="clk" id="shClk" aria-label="측정 방향"></div>
+    <input id="shNote" type="text" placeholder="비고 (예: 엘보 외측, 보온재 손상으로 측정 불가)" aria-label="비고">
+    <div class="prev" id="shPrev"></div>
+    <div class="sh-b"><button type="button" class="ghost danger" id="shDel">삭제</button><button type="button" class="ghost" id="shCancel">취소</button><button type="submit" class="pri">저장</button></div>
+  </div>
+</form>
+<div class="selbar pad" id="selbar" hidden><div class="in"><span id="selCount"></span><button type="button" class="ghost" id="selAll">전체 선택</button><button type="button" class="ghost" id="selCancel">취소</button><button type="button" class="pri" id="selMake">보고용 사진 만들기</button></div></div>
+<div class="toast" id="toast" hidden><span id="toastMsg"></span><button id="toastAct" hidden>되돌리기</button></div>
+<input type="file" id="camIn" accept="image/*" capture="environment" hidden>
+<input type="file" id="albIn" accept="image/*" hidden>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const f2=v=>v>0||v===0?(+v).toFixed(2):'–';
+/* ASME B36.10M 대표 두께(mm): [OD, SCH10, SCH40, SCH80, SCH160] */
+/* ASME B36.10M 공칭 두께(mm). 열 순서는 SCH와 같음, null = 해당 규격 없음. SCH5S·SCH10은 소구경에서 5S·10S와 같음 */
+const PIPE={'1/2"':[1.65,2.11,null,2.41,2.77,2.77,null,3.73,3.73,null,null,null,4.78,7.47],'3/4"':[1.65,2.11,null,2.41,2.87,2.87,null,3.91,3.91,null,null,null,5.56,7.82],'1"':[1.65,2.77,null,2.9,3.38,3.38,null,4.55,4.55,null,null,null,6.35,9.09],'1-1/4"':[1.65,2.77,null,2.97,3.56,3.56,null,4.85,4.85,null,null,null,6.35,9.7],'1-1/2"':[1.65,2.77,null,3.18,3.68,3.68,null,5.08,5.08,null,null,null,7.14,10.15],'2"':[1.65,2.77,null,3.18,3.91,3.91,null,5.54,5.54,null,null,null,8.74,11.07],'2-1/2"':[2.11,3.05,null,4.78,5.16,5.16,null,7.01,7.01,null,null,null,9.53,14.02],'3"':[2.11,3.05,null,4.78,5.49,5.49,null,7.62,7.62,null,null,null,11.13,15.24],'4"':[2.11,3.05,null,4.78,6.02,6.02,null,8.56,8.56,null,11.13,null,13.49,17.12],'6"':[2.77,3.4,null,null,7.11,7.11,null,10.97,10.97,null,14.27,null,18.26,21.95],'8"':[2.77,3.76,6.35,7.04,8.18,8.18,10.31,12.7,12.7,15.09,18.26,20.62,23.01,22.23],'10"':[3.4,4.19,6.35,7.8,9.27,9.27,12.7,15.09,12.7,18.26,21.44,25.4,28.58,25.4],'12"':[3.96,4.57,6.35,8.38,10.31,9.53,14.27,17.48,12.7,21.44,25.4,28.58,33.32,25.4],'14"':[3.96,6.35,7.92,9.53,11.13,9.53,15.09,19.05,12.7,23.83,27.79,31.75,35.71,null],'16"':[4.19,6.35,7.92,9.53,12.7,9.53,16.66,21.44,12.7,26.19,30.96,36.53,40.49,null],'18"':[4.19,6.35,7.92,11.13,14.27,9.53,19.05,23.83,12.7,29.36,34.93,39.67,45.24,null],'20"':[4.78,6.35,9.53,12.7,15.09,9.53,20.62,26.19,12.7,32.54,38.1,44.45,50.01,null],'24"':[5.54,6.35,9.53,14.27,17.48,9.53,24.61,30.96,12.7,38.89,46.02,52.37,59.54,null]};
+const SCH=['SCH5S','SCH10','SCH20','SCH30','SCH40','STD','SCH60','SCH80','XS','SCH100','SCH120','SCH140','SCH160','XXS'];
+const tnomOf=(n,sc)=>{const r=PIPE[n],i=SCH.indexOf(sc);return r&&i>=0?r[i]:null};
+function schOpts(n){return '<option value="">선택</option>'+SCH.map(sc=>{const v=tnomOf(n,sc);return n&&v==null?'':`<option value="${sc}">${sc}${v!=null?' · '+v.toFixed(2)+' mm':''}</option>`}).join('')}
+const CLK=['12시','3시','6시','9시'];
+const LBL={ok:'양호',warn:'주의',bad:'교체 검토',none:'미입력'};
+const RANK={none:0,ok:1,warn:2,bad:3};
+let store=null,items=[],loaded=false,cur=null,sel=null,zoom=1,draft=null,dl=null,canPhoto=true,assetsOn=false;
+const pend={},busy={};
+
+/* 감육률(%) = (공칭 − 측정) ÷ 공칭, 측정값이 공칭보다 크면 0 */
+function lossOf(t,it){const tn=+it.tnom;if(!(t>0)||!(tn>0))return null;return Math.max(0,(tn-t)/tn*100)}
+function stat(t,it){const tn=+it.tnom,tm=+it.tmin;if(!(t>0))return'none';if(tm>0&&t<tm)return'bad';if(tn>0&&Math.round((tn-t)/tn*1000)/10>=40)return'warn';return'ok'}
+function summary(it){const ps=(it.points||[]).filter(p=>p.t>0);let min=null,w='none';ps.forEach(p=>{if(!min||p.t<min.t)min=p;const s=stat(p.t,it);if(RANK[s]>RANK[w])w=s});const loss=min?lossOf(min.t,it):null;return{min,w,loss,n:(it.points||[]).length,done:ps.length}}
+const getIt=()=>items.find(x=>x.id===cur);
+
+let tt;function toast(msg,act){$('#toastMsg').textContent=msg;const b=$('#toastAct');b.hidden=!act;b.onclick=()=>{act&&act();$('#toast').hidden=true};$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('#toast').hidden=true,act?6000:3500)}
+
+/* ---------- storage ---------- */
+function localStore(){
+  const K='pipe-ut-v1',subs=[];
+  let mem=null;
+  const read=()=>{if(mem)return JSON.parse(JSON.stringify(mem));try{return JSON.parse(localStorage.getItem(K))||[]}catch(e){mem=[];return[]}};
+  const write=a=>{if(mem){mem=a;return true}try{localStorage.setItem(K,JSON.stringify(a));return true}catch(e){toast('기기 저장 공간이 부족합니다. 오래된 기록을 삭제하세요.');return false}};
+  const emit=()=>subs.forEach(f=>f(read()));
+  return{kind:'local',subscribe(f){subs.push(f);f(read())},
+    async add(d){const a=read(),id='L'+Date.now().toString(36);a.unshift({...d,id});if(!write(a))throw{message:'저장 공간 부족'};emit();return id},
+    async update(id,p){const a=read(),i=a.findIndex(x=>x.id===id);if(i<0)return;a[i]={...a[i],...p};write(a);emit()},
+    async remove(id){write(read().filter(x=>x.id!==id));emit()},
+    async upload(blob){const url=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(blob)});return{id:'',url}},
+    async unupload(){}};
+}
+function cloudStore(db,assets){
+  const col=db.collection('inspections');
+  return{kind:'cloud',subscribe(f,err){col.onSnapshot(s=>f(s.docs.map(d=>({...d.data(),id:d.id}))),err)},
+    async add(d){const r=await col.add(d);return r.id},
+    async update(id,p){await col.doc(id).update(p)},
+    async remove(id){await col.doc(id).delete()},
+    async upload(blob){const r=await assets.upload(blob,{type:'image/jpeg'});return{id:r.id,url:r.url||('/_blob/'+r.id)}},
+    async unupload(id){if(id)try{await assets.delete(id)}catch(e){}}};
+}
+function onData(list){
+  items=list.map(d=>pend[d.id]?{...d,...pend[d.id]}:d).sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0));
+  loaded=true;
+  if(cur&&!getIt()){cur=null;show()}
+  if(cur)refreshDetail();else renderList();
+}
+function save(id,patch){
+  patch.updatedAt=Date.now();
+  const it=items.find(x=>x.id===id);if(it)Object.assign(it,patch);
+  pend[id]={...(pend[id]||{}),...patch};flush(id);
+}
+async function flush(id){
+  if(busy[id]||!pend[id])return;busy[id]=1;const p=pend[id];delete pend[id];
+  try{await store.update(id,p)}catch(e){toast('저장하지 못했습니다: '+(e.message||e.code||'권한 없음'))}
+  busy[id]=0;flush(id);
+}
+function useLocal(why){store=localStore();canPhoto=true;$('#mode').textContent='이 기기에만 저장';if(why)toast(why);store.subscribe(onData)}
+async function boot(){
+  renderList();
+  if(!window.claude?.use){
+    /* Claude 밖(GitHub Pages 등): 브라우저 기본 다운로드로 파일 저장 */
+    dl={async save({filename,data}){const u=URL.createObjectURL(data instanceof Blob?data:new Blob([data],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=u;a.download=filename;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),10000)}};
+    useLocal();return}
+  const to=setTimeout(()=>{if(!store)useLocal('공유 저장소 연결이 늦어 이 기기에 저장합니다.')},10000);
+  const [db,assets,d]=await Promise.all(['db','assets','downloads'].map(n=>window.claude.use(n).catch(()=>null)));
+  dl=d;
+  if(store)return;clearTimeout(to);
+  if(!db){useLocal();refreshTools();return}
+  assetsOn=!!assets;canPhoto=!!assets;
+  store=cloudStore(db,assets);
+  $('#mode').textContent=assets?'공유 저장 중':'보기 전용 (사진 추가 권한 없음)';
+  store.subscribe(onData,e=>toast('불러오기 오류: '+(e.message||e.code)));
+  refreshTools();
+}
+function refreshTools(){$('#btnCam').disabled=$('#btnAlb').disabled=!canPhoto;if(cur)refreshDetail();else renderList()}
+
+/* ---------- photo intake ---------- */
+async function shrink(file,max,q){
+  const u=URL.createObjectURL(file);
+  try{
+    const img=await new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>j(new Error('이미지를 읽을 수 없습니다'));i.src=u});
+    const s=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
+    const c=document.createElement('canvas');c.width=Math.round(img.naturalWidth*s);c.height=Math.round(img.naturalHeight*s);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',q));
+    return{blob,w:c.width,h:c.height};
+  }finally{URL.revokeObjectURL(u)}
+}
+let replaceFor=null;
+async function intake(file){
+  if(!file||!store)return;
+  toast('사진 저장 중…');
+  try{
+    const local=store.kind==='local';
+    const {blob,w,h}=await shrink(file,local?1280:2400,local?.72:.85);
+    const up=await store.upload(blob);
+    if(replaceFor){const it=items.find(x=>x.id===replaceFor);const old=it?.photoId;save(replaceFor,{photoId:up.id,photoUrl:up.url,pw:w,ph:h});store.unupload(old);replaceFor=null;toast('사진을 교체했습니다');refreshDetail(true);return}
+    const now=Date.now(),today=new Date(now-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+    const last=items[0]||{};
+    const id=await store.add({tag:'',loc:last.loc||'',nps:'',sch:'',mat:last.mat||'',tnom:null,tmin:null,date:today,by:last.by||'',note:'',photoId:up.id,photoUrl:up.url,pw:w,ph:h,points:[],createdAt:now,updatedAt:now});
+    $('#toast').hidden=true;open(id,true);
+  }catch(e){toast('사진을 저장하지 못했습니다: '+(e.message||e.code||''))}
+}
+$('#btnCam').onclick=()=>{replaceFor=null;$('#camIn').click()};
+$('#btnAlb').onclick=()=>{replaceFor=null;$('#albIn').click()};
+['#camIn','#albIn'].forEach(s=>$(s).onchange=e=>{const f=e.target.files[0];e.target.value='';intake(f)});
+$('#home').onclick=()=>{cur=null;closeSheet();show()};
+$('#home').onkeydown=e=>{if(e.key==='Enter')$('#home').click()};
+
+/* ---------- list ---------- */
+const PIPE_SVG=`<svg viewBox="0 0 560 320" role="img" aria-label="배관 사진 위 측정 포인트 예시"><defs><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c9d1d8"/><stop offset="1" stop-color="#7d8994"/></linearGradient></defs>
+<rect x="0" y="0" width="560" height="320" rx="18" fill="#0b0e11"/>
+<path d="M30 236 H290 Q392 236 392 134 V30" fill="none" stroke="#3f4952" stroke-width="74"/>
+<path d="M30 236 H290 Q392 236 392 134 V30" fill="none" stroke="url(#pg)" stroke-width="64"/>
+<path d="M30 214 H290 Q370 214 370 134 V30" fill="none" stroke="#eef2f5" stroke-opacity=".55" stroke-width="5"/>
+<rect x="22" y="186" width="20" height="100" rx="3" fill="#5d6973"/><rect x="342" y="22" width="100" height="20" rx="3" fill="#5d6973"/>
+<line x1="170" y1="196" x2="170" y2="276" stroke="#4a545d" stroke-width="5"/>
+${[[110,236,1,'7.02','#1f8a4c'],[232,236,2,'6.88','#1f8a4c'],[322,214,3,'5.91','#e08f00'],[362,170,4,'3.95','#d7263d'],[392,84,5,'6.95','#1f8a4c']].map(([x,y,n,t,c])=>`<circle cx="${x}" cy="${y}" r="15" fill="${c}" stroke="#fff" stroke-width="3"/><text x="${x}" y="${y+5}" text-anchor="middle" font-family="Manrope" font-weight="800" font-size="14" fill="#fff">${n}</text><rect x="${x+19}" y="${y-12}" width="44" height="24" rx="6" fill="#101418" fill-opacity=".9"/><text x="${x+41}" y="${y+5}" text-anchor="middle" font-family="Manrope" font-weight="700" font-size="13" fill="#fff">${t}</text>`).join('')}
+<text x="530" y="300" text-anchor="end" font-family="Manrope" font-size="12" fill="#8a96a1">예시 화면</text></svg>`;
+/* 정렬: 최신순 = 측정일 최근 → 수정 시각, 이름순 = 라인번호 가나다·숫자순(빈 이름은 뒤로) */
+let sortBy='new';try{sortBy=localStorage.getItem('pipe-ut-sort')==='name'?'name':'new'}catch(e){}
+const nameCmp=(x,y)=>(!x.tag)-(!y.tag)||String(x.tag||'').localeCompare(String(y.tag||''),'ko',{numeric:true,sensitivity:'base'})||String(y.date||'').localeCompare(String(x.date||''))||(y.updatedAt||0)-(x.updatedAt||0);
+let selMode=false;const picked=new Set();
+function drawSelBar(){
+  const bar=$('#selbar');const on=selMode&&!cur&&items.length>0;bar.hidden=!on;document.body.style.paddingBottom=on?bar.offsetHeight+'px':'';if(!on)return;
+  const ids=new Set(items.map(x=>x.id));[...picked].forEach(id=>ids.has(id)||picked.delete(id));
+  $('#selCount').textContent=picked.size?`${picked.size}건 선택 · 라인번호 순으로 배치`:'보고서에 넣을 기록을 누르세요';
+  $('#selAll').textContent=picked.size===items.length?'선택 해제':'전체 선택';$('#selMake').disabled=!picked.size;
+  document.body.style.paddingBottom=bar.offsetHeight+'px';
+}
+function sorted(){const a=items.slice();
+  if(sortBy==='name')return a.sort(nameCmp);
+  return a.sort((x,y)=>String(y.date||'').localeCompare(String(x.date||''))||(y.updatedAt||0)-(x.updatedAt||0))}
+function renderList(){
+  const v=$('#listView');
+  if(!loaded){v.innerHTML='<p class="empty">불러오는 중…</p>';return}
+  if(!items.length){
+    v.innerHTML=`<div class="hero"><div><h2>배관 사진에 두께를 찍어 기록하세요</h2><ol><li>현장에서 배관 사진을 찍습니다.</li><li>측정한 위치를 사진에서 누르고 UT 두께(mm)를 입력합니다.</li><li>공칭·최소요구두께 대비 감육률과 판정이 바로 표시됩니다.</li></ol>
+    <div class="row"><button class="pri" data-a="cam" ${canPhoto?'':'disabled'}>사진 촬영으로 시작</button><button data-a="alb" ${canPhoto?'':'disabled'}>앨범에서 선택</button></div>
+    ${canPhoto?'':'<p class="hintline">이 보기에는 사진 추가 권한이 없습니다. 소유자에게 편집 권한을 요청하세요.</p>'}</div>${PIPE_SVG}</div>`;
+    v.querySelector('[data-a=cam]').onclick=()=>$('#btnCam').click();
+    v.querySelector('[data-a=alb]').onclick=()=>$('#btnAlb').click();
+    selMode=false;drawSelBar();return;
+  }
+  v.innerHTML=`<div class="dtop"><div style="margin-right:auto"><h2>측정 기록</h2><p class="sub" style="margin:0">${items.length}건</p></div><span class="seg" role="group" aria-label="정렬">${[['new','최신순'],['name','이름순']].map(([k,l])=>`<button data-sort="${k}" aria-pressed="${sortBy===k}">${l}</button>`).join('')}</span>${dl?'<button id="csvAll">전체 CSV 저장</button><button id="pickStart">보고용 사진</button>':''}</div>
+  <div class="cards">${sorted().map(it=>{const s=summary(it),on=picked.has(it.id);return`<button class="card${selMode?' pickable':''}${selMode&&on?' on':''}" data-id="${esc(it.id)}" ${selMode?`aria-pressed="${on}"`:''}><div class="th">${selMode?'<span class="pick" aria-hidden="true">✓</span>':''}${it.photoUrl?`<img src="${esc(it.photoUrl)}" alt="" loading="lazy">`:''}${(it.points||[]).map(p=>`<i style="left:${p.x*100}%;top:${p.y*100}%;background:var(--${stat(p.t,it)==='none'?'mut':stat(p.t,it)+'f'})"></i>`).join('')}</div>
+    <div class="cb"><div class="tt"><b>${esc(it.tag||'라인번호 미입력')}</b><span class="chip c-${s.w}">${LBL[s.w]}</span></div><small>${esc([it.loc,it.nps&&it.nps+' '+(it.sch||''),it.date].filter(Boolean).join(' · '))}</small>
+    <div class="kv"><small>최소 </small><strong>${s.min?f2(s.min.t):'–'}</strong><small> mm · <span class="lossv">감육 ${s.loss!=null?s.loss.toFixed(1)+'%':'–'}</span> · ${s.n}점</small></div></div></button>`}).join('')}</div>`;
+  v.querySelectorAll('.card').forEach(b=>b.onclick=()=>{if(!selMode)return open(b.dataset.id);const id=b.dataset.id;picked.has(id)?picked.delete(id):picked.add(id);renderList()});
+  $('#pickStart')&&($('#pickStart').onclick=()=>{selMode=true;picked.clear();renderList()});
+  drawSelBar();
+  $('#csvAll')&&($('#csvAll').onclick=()=>exportCSV(sorted(),'배관두께_전체'));
+  v.querySelectorAll('[data-sort]').forEach(b=>b.onclick=()=>{sortBy=b.dataset.sort;try{localStorage.setItem('pipe-ut-sort',sortBy)}catch(e){}renderList()});
+}
+
+/* ---------- detail ---------- */
+function show(){$('#listView').hidden=!!cur;$('#detailView').hidden=!cur;if(!cur)renderList();else drawSelBar();window.scrollTo(0,0)}
+function open(id,fresh){cur=id;sel=null;zoom=1;draft=null;buildDetail(fresh);show();fit()}
+function buildDetail(fresh){
+  const it=getIt();if(!it)return;
+  const npsOpts=Object.keys(PIPE).map(k=>`<option>${esc(k)}</option>`).join('');
+  $('#detailView').innerHTML=`<div class="dtop"><button class="ghost" id="back">← 목록</button><h2 id="dTitle"></h2><span id="dChip"></span></div>
+  <div class="dgrid"><div>
+    <div class="stage" id="stage"><div class="photo" id="photo"><img id="pimg" alt="배관 사진"><div id="mks"></div></div></div>
+    <div class="tools"><span class="hint" id="hint"></span>
+      <span class="seg" role="group" aria-label="확대">${[1,2,3].map(z=>`<button data-z="${z}" aria-pressed="${z===zoom}">${z}×</button>`).join('')}</span>
+      <button id="repl" ${canPhoto?'':'disabled'}>사진 교체</button>${dl?'<button id="expRep" class="pri">결과 보고서 저장</button><button id="expImg">표시 사진 저장</button><button id="expCsv">CSV</button>':''}</div>
+  </div><div>
+    <div class="sum" id="sum"></div>
+    <h3>측정 포인트 <small id="ptCount"></small></h3>
+    <div class="scroll"><table><thead><tr><th>#</th><th class="n">두께 mm</th><th class="n">감육</th><th>판정</th><th>비고</th></tr></thead><tbody id="ptBody"></tbody></table></div>
+    <details id="info" ${fresh?'open':''}><summary>배관 정보</summary>
+      <div class="form" id="form">
+        <label class="w">라인번호 / 태그<input id="f_tag" placeholder="예: 2&quot;-P-1203-A1A"></label>
+        <label>설비 / 위치<input id="f_loc" placeholder="예: 보일러동 3F"></label>
+        <label>재질<input id="f_mat" placeholder="예: A106 Gr.B"></label>
+        <label>관경 (NPS)<select id="f_nps"><option value="">선택</option>${npsOpts}</select></label>
+        <label>스케줄<select id="f_sch">${schOpts(it.nps)}</select></label>
+        <label>공칭두께 (mm)<input id="f_tnom" inputmode="decimal"></label>
+        <label>최소요구두께 (mm)<input id="f_tmin" inputmode="decimal" placeholder="설계 계산값"></label>
+        <label>측정일<input id="f_date" type="date"></label>
+        <label>측정자<input id="f_by"></label>
+        <label class="w">비고 (측정기, 탐촉자 등)<input id="f_note"></label>
+      </div>
+      <p class="hintline">관경과 스케줄을 고르면 ASME B36.10 공칭두께가 채워집니다(목록에 없는 규격은 공칭두께를 직접 입력). 판정: t &lt; t<sub>min</sub> 교체 검토, 감육률 40% 이상 주의, 그 외 양호. 감육률 = (t<sub>nom</sub> − t) ÷ t<sub>nom</sub>.</p>
+    </details>
+    <div class="row" style="margin-top:22px"><button class="ghost danger" id="del">이 기록 삭제</button></div>
+  </div></div>`;
+  $('#back').onclick=()=>{cur=null;closeSheet();show()};
+  document.querySelectorAll('[data-z]').forEach(b=>b.onclick=()=>{zoom=+b.dataset.z;document.querySelectorAll('[data-z]').forEach(x=>x.setAttribute('aria-pressed',x===b));fit()});
+  $('#repl').onclick=()=>{replaceFor=cur;$('#albIn').click()};
+  $('#expImg')&&($('#expImg').onclick=exportImg);
+  $('#expRep')&&($('#expRep').onclick=exportReport);
+  $('#expCsv')&&($('#expCsv').onclick=()=>exportCSV([getIt()],getIt().tag||'배관두께'));
+  let armed=false;$('#del').onclick=async e=>{const b=e.currentTarget;if(!armed){armed=true;b.textContent='한 번 더 누르면 삭제됩니다';setTimeout(()=>{armed=false;b.textContent='이 기록 삭제'},4000);return}const it=getIt();cur=null;closeSheet();show();try{await store.remove(it.id);store.unupload(it.photoId);toast('기록을 삭제했습니다')}catch(err){toast('삭제하지 못했습니다')}};
+  $('#pimg').onload=fit;wireForm();wirePhoto();refreshDetail(true);
+}
+function fit(){
+  const it=getIt(),st=$('#stage'),ph=$('#photo');if(!it||!st)return;
+  const ar=(it.pw&&it.ph)?it.pw/it.ph:1.333,maxH=parseFloat(getComputedStyle(st).maxHeight)||600;
+  const w=Math.min(st.clientWidth,maxH*ar);ph.style.width=Math.round(w*zoom)+'px';
+}
+new ResizeObserver(()=>cur&&fit()).observe(document.body);
+function refreshDetail(force){
+  const it=getIt();if(!it||!$('#photo'))return;
+  const img=$('#pimg');if(force||img.getAttribute('src')!==it.photoUrl){img.src=it.photoUrl||'';fit()}
+  const s=summary(it);
+  $('#dTitle').textContent=it.tag||'라인번호 미입력';
+  $('#dChip').className='chip c-'+s.w;$('#dChip').textContent=LBL[s.w];
+  $('#hint').textContent=draft?'입력 창에 두께를 넣어주세요':'사진을 누르면 포인트 추가 · 끌어서 이동';
+  const pts=[...(it.points||[])];if(draft)pts.push(draft);
+  $('#mks').innerHTML=pts.map(p=>{const st=stat(p.t,it);return`<button type="button" class="mk ${st} ${sel===p.n?'on':''}" data-n="${p.n}" style="left:${p.x*100}%;top:${p.y*100}%" aria-label="포인트 ${p.n}">${p.n}${p.t>0||p.note?`<span>${p.t>0?f2(p.t):''}${p.note?`<em>${esc(p.note)}</em>`:''}</span>`:''}</button>`}).join('');
+  const tn=+it.tnom,tm=+it.tmin;
+  $('#sum').innerHTML=`<div><small>최소 측정 두께</small><strong>${s.min?f2(s.min.t):'–'}</strong><em>${s.min?'포인트 '+s.min.n+(s.min.dir?' · '+esc(s.min.dir):''):'측정값 없음'}</em></div>
+    <div><small>최대 감육률</small><strong>${s.loss!=null?s.loss.toFixed(1)+'%':'–'}</strong><em>t<sub>nom</sub> ${tn>0?f2(tn):'미입력'}</em></div>
+    <div><small>여유 (t − t<sub>min</sub>)</small><strong class="c-${s.min&&tm>0?(s.min.t<tm?'bad':'ok'):'none'}">${s.min&&tm>0?(s.min.t-tm).toFixed(2):'–'}</strong><em>t<sub>min</sub> ${tm>0?f2(tm):'미입력'}</em></div>`;
+  $('#ptCount').textContent=`${s.done}/${s.n}점 입력`;
+  const rows=(it.points||[]).slice().sort((a,b)=>a.n-b.n);
+  $('#ptBody').innerHTML=rows.length?rows.map(p=>{const st=stat(p.t,it),loss=lossOf(p.t,it)!=null?lossOf(p.t,it).toFixed(1)+'%':'–';return`<tr data-n="${p.n}" class="${sel===p.n?'on':''}"><td><span class="num ${st}">${p.n}</span></td><td class="n"><b>${f2(p.t)}</b></td><td class="n">${loss}</td><td><span class="chip c-${st}">${LBL[st]}</span></td><td>${esc([p.dir,p.note].filter(Boolean).join(' · '))}</td></tr>`}).join(''):`<tr><td colspan="5" class="empty">사진에서 측정 위치를 눌러 첫 포인트를 추가하세요.</td></tr>`;
+  $('#ptBody').querySelectorAll('tr[data-n]').forEach(r=>r.onclick=()=>openSheet(+r.dataset.n));
+  fillForm(it);
+}
+const FIELDS=['tag','loc','mat','nps','sch','tnom','tmin','date','by','note'];
+function fillForm(it){
+  if($('#form')?.contains(document.activeElement))return;
+  const sc=$('#f_sch');if(sc&&sc.dataset.n!==(it.nps||'')){sc.innerHTML=schOpts(it.nps);sc.dataset.n=it.nps||''}
+  FIELDS.forEach(k=>{const el=$('#f_'+k);if(el)el.value=it[k]??''});
+}
+const num=v=>{const n=parseFloat(String(v).replace(',','.'));return isFinite(n)&&n>0?n:null};
+function wireForm(){
+  let t;
+  FIELDS.forEach(k=>{const el=$('#f_'+k);const go=()=>{const it=getIt();if(!it)return;const p={};p[k]=(k==='tnom'||k==='tmin')?num(el.value):el.value.trim();
+    if(k==='nps'||k==='sch'){const n=k==='nps'?el.value:it.nps,s=k==='sch'?el.value:it.sch;if(k==='nps'){$('#f_sch').innerHTML=schOpts(n);$('#f_sch').value=s;if($('#f_sch').value!==s)p.sch=''}const v=tnomOf(n,s);if(v!=null){p.tnom=v;$('#f_tnom').value=v.toFixed(2)}}
+    save(cur,p);refreshDetail()};
+    el.oninput=()=>{clearTimeout(t);t=setTimeout(go,500)};el.onchange=()=>{clearTimeout(t);go()}});
+}
+
+/* ---------- placing points ---------- */
+function wirePhoto(){
+  const ph=$('#photo');let drag=null,justDragged=false;
+  const pos=e=>{const r=ph.getBoundingClientRect();return{x:Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),y:Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))}};
+  ph.addEventListener('pointerdown',e=>{const m=e.target.closest('.mk');if(!m)return;e.preventDefault();drag={n:+m.dataset.n,sx:e.clientX,sy:e.clientY,moved:false,el:m};m.setPointerCapture(e.pointerId)});
+  ph.addEventListener('pointermove',e=>{if(!drag)return;if(Math.hypot(e.clientX-drag.sx,e.clientY-drag.sy)>6)drag.moved=true;if(drag.moved){const p=pos(e);drag.el.style.left=p.x*100+'%';drag.el.style.top=p.y*100+'%'}});
+  ph.addEventListener('pointerup',e=>{if(!drag)return;const d=drag;drag=null;justDragged=true;setTimeout(()=>justDragged=false,0);
+    if(d.moved){const p=pos(e);if(draft&&draft.n===d.n){draft.x=p.x;draft.y=p.y}else{const it=getIt();save(cur,{points:it.points.map(q=>q.n===d.n?{...q,x:+p.x.toFixed(4),y:+p.y.toFixed(4)}:q)})}refreshDetail()}
+    else if(!(draft&&draft.n===d.n))openSheet(d.n)});
+  ph.addEventListener('pointercancel',()=>{drag=null;refreshDetail()});
+  ph.addEventListener('click',e=>{if(e.target.closest('.mk')||justDragged)return;const it=getIt();if(!it)return;
+    if(!store||store.kind==='cloud'&&!assetsOn){toast('보기 전용입니다');return}
+    const p=pos(e),n=Math.max(0,...(it.points||[]).map(q=>q.n))+1;
+    draft={n,x:+p.x.toFixed(4),y:+p.y.toFixed(4),t:null,dir:'',note:''};openSheet(n)});
+}
+let shDir='';
+function openSheet(n){
+  const it=getIt();if(!it)return;
+  if(draft&&draft.n!==n)draft=null;
+  const p=draft&&draft.n===n?draft:(it.points||[]).find(q=>q.n===n);if(!p)return;
+  sel=n;shDir=p.dir||'';
+  $('#shTitle').textContent=(draft&&draft.n===n?'새 포인트 ':'포인트 ')+n;
+  $('#shRef').innerHTML=`공칭 ${+it.tnom>0?f2(it.tnom):'–'} · 최소요구 ${+it.tmin>0?f2(it.tmin):'–'} mm`;
+  $('#shT').value=p.t>0?p.t:'';$('#shNote').value=p.note||'';
+  $('#shDel').hidden=!!(draft&&draft.n===n);
+  drawClk();preview();$('#sheet').hidden=false;refreshDetail();
+  document.body.style.paddingBottom=$('#sheet').offsetHeight+'px';
+  setTimeout(()=>$('#shT').focus(),30);
+}
+function drawClk(){$('#shClk').innerHTML=CLK.map(c=>`<button type="button" aria-pressed="${shDir===c}">${c}</button>`).join('');$('#shClk').querySelectorAll('button').forEach(b=>b.onclick=()=>{shDir=shDir===b.textContent?'':b.textContent;drawClk()})}
+function preview(){const it=getIt(),t=num($('#shT').value);if(!it)return;const st=stat(t,it),tn=+it.tnom;$('#shPrev').className='prev c-'+st;$('#shPrev').textContent=t?`${LBL[st]}${tn>0?' · 감육 '+lossOf(t,it).toFixed(1)+'%':''}${+it.tmin>0?' · 여유 '+(t-it.tmin).toFixed(2)+' mm':''}`:'두께를 입력하세요 (측정 불가면 비고만 남겨도 됩니다)'}
+$('#shT').oninput=preview;
+function closeSheet(){$('#sheet').hidden=true;document.body.style.paddingBottom='';draft=null;sel=null;if(cur)refreshDetail()}
+$('#shCancel').onclick=closeSheet;
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)closeSheet()});
+$('#sheet').onsubmit=e=>{e.preventDefault();const it=getIt();if(!it)return;const t=num($('#shT').value);
+  const nt=$('#shNote').value.trim();
+  if(!t&&($('#shT').value.trim()||!nt)){$('#shPrev').className='prev c-bad';$('#shPrev').textContent='두께(mm)나 비고 중 하나는 입력하세요';$('#shT').focus();return}
+  if(t&&t>200){$('#shPrev').className='prev c-bad';$('#shPrev').textContent='값을 확인하세요 (mm 단위)';return}
+  const vals={t:t?+t.toFixed(2):null,dir:shDir,note:nt};
+  const pts=it.points||[];
+  if(draft&&draft.n===sel)save(cur,{points:[...pts,{...draft,...vals}]});
+  else save(cur,{points:pts.map(q=>q.n===sel?{...q,...vals}:q)});
+  const n=sel;draft=null;closeSheet();toast(`포인트 ${n} 저장${vals.t?' · '+f2(vals.t)+' mm':' · 비고만'}`);
+};
+$('#shDel').onclick=()=>{const it=getIt();if(!it)return;const n=sel,old=it.points;save(cur,{points:old.filter(q=>q.n!==n)});closeSheet();const id=cur;toast(`포인트 ${n} 삭제`,()=>{save(id,{points:old});refreshDetail()})};
+
+/* ---------- export ---------- */
+const fname=s=>String(s).replace(/[\\/:*?"<>|\s]+/g,'_').slice(0,60)||'배관두께';
+async function saveFile(name,data){if(!dl){toast('이 보기에서는 파일 저장을 쓸 수 없습니다');return}try{await dl.save({filename:name,data});toast('저장했습니다: '+name)}catch(e){if(e?.code!=='declined')toast('저장하지 못했습니다: '+(e.message||e.code))}}
+function exportCSV(list,name){
+  const q=v=>{const s=String(v??'');return/[",\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
+  const head=['라인번호','설비/위치','관경','스케줄','재질','공칭두께(mm)','최소요구두께(mm)','측정일','측정자','포인트','방향','측정두께(mm)','감육률(%)','여유(mm)','판정','비고','X(%)','Y(%)'];
+  const rows=[];list.forEach(it=>{const tn=+it.tnom,tm=+it.tmin;(it.points||[]).slice().sort((a,b)=>a.n-b.n).forEach(p=>rows.push([it.tag,it.loc,it.nps,it.sch,it.mat,tn||'',tm||'',it.date,it.by,p.n,p.dir,p.t,lossOf(p.t,it)!=null?lossOf(p.t,it).toFixed(1):'',tm>0&&p.t>0?(p.t-tm).toFixed(2):'',LBL[stat(p.t,it)],p.note,(p.x*100).toFixed(1),(p.y*100).toFixed(1)]))});
+  saveFile(fname(name)+'.csv','﻿'+[head,...rows].map(r=>r.map(q).join(',')).join('\r\n'));
+}
+const SCOL={ok:'#1f8a4c',warn:'#e08f00',bad:'#d7263d',none:'#101418'};
+const CF='Manrope,"IBM Plex Sans KR",sans-serif';
+function drawMarkers(g,it,ox,oy,W,H,k){
+  (it.points||[]).forEach(p=>{const x=ox+p.x*W,y=oy+p.y*H,r=15*k,st=stat(p.t,it);
+    g.beginPath();g.arc(x,y,r,0,7);g.fillStyle=SCOL[st];g.fill();g.lineWidth=3*k;g.strokeStyle='#fff';g.stroke();
+    g.fillStyle='#fff';g.font=`800 ${14*k}px Manrope,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(p.n,x,y+k);
+    const nt=p.note?(p.note.length>18?p.note.slice(0,17)+'…':p.note):'';
+    if(p.t>0||nt){const s=p.t>0?f2(p.t):'';g.font=`700 ${14*k}px ${CF}`;const w1=s?g.measureText(s).width:0;g.font=`500 ${13*k}px ${CF}`;const w2=nt?g.measureText(nt).width:0;const tw=w1+(s&&nt?8*k:0)+w2+12*k;
+      g.fillStyle='rgba(16,20,24,.9)';g.fillRect(x+r+4*k,y-11*k,tw,22*k);g.textAlign='left';g.textBaseline='middle';
+      if(s){g.font=`700 ${14*k}px ${CF}`;g.fillStyle='#fff';g.fillText(s,x+r+10*k,y+k)}
+      if(nt){g.font=`500 ${13*k}px ${CF}`;g.fillStyle='#ffe48a';g.fillText(nt,x+r+10*k+w1+(s?8*k:0),y+k)}}});
+}
+function fitTxt(g,txt,x,y,max){let t=String(txt??'');if(g.measureText(t).width<=max){g.fillText(t,x,y);return}while(t.length>1&&g.measureText(t+'…').width>max)t=t.slice(0,-1);g.fillText(t+'…',x,y)}
+/* 결과 보고서: 머리말, 배관 정보, 표시 사진, 요약, 포인트 표, 판정 기준을 한 장의 이미지로 */
+async function exportReport(){
+  const it=getIt();if(!it?.photoUrl)return;
+  try{
+    try{await document.fonts?.ready}catch(e){}
+    const img=await new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=it.photoUrl});
+    const PW=1240,M=48,CW=PW-2*M,s=summary(it),tn=+it.tnom,tm=+it.tmin;
+    const pts=(it.points||[]).slice().sort((a,b)=>a.n-b.n);
+    let iw=CW,ih=img.naturalHeight*CW/img.naturalWidth;if(ih>860){ih=860;iw=img.naturalWidth*ih/img.naturalHeight}
+    const headH=96,infoH=160,sumH=108,rowH=44,tableH=48+Math.max(1,pts.length)*rowH,footH=112;
+    const PH=headH+24+infoH+24+ih+28+sumH+36+tableH+28+footH;
+    const c=document.createElement('canvas');c.width=PW;c.height=Math.ceil(PH);const g=c.getContext('2d');
+    const T=(w,sz,col,al)=>{g.font=`${w} ${sz}px ${CF}`;g.fillStyle=col;g.textAlign=al||'left';g.textBaseline='middle'};
+    g.fillStyle='#fff';g.fillRect(0,0,PW,c.height);
+    // 머리말
+    g.fillStyle='#101418';g.fillRect(0,0,PW,headH);
+    g.beginPath();g.arc(M+9,headH/2,9,0,7);g.fillStyle='#ffd84a';g.fill();
+    T(800,32,'#fff');g.fillText('배관/장치 두께 측정 결과',M+32,headH/2);
+    T(600,18,'#b9c2cb','right');g.fillText(`측정일 ${it.date||'–'}${it.by?'  ·  측정자 '+it.by:''}`,PW-M,headH/2);
+    // 배관 정보
+    let y=headH+24;const cw=CW/4;
+    const info=[['라인번호',it.tag||'–'],['설비 / 위치',it.loc||'–'],['관경 · 스케줄',[it.nps,it.sch].filter(Boolean).join(' ')||'–'],['재질',it.mat||'–'],
+      ['공칭두께',tn>0?f2(tn)+' mm':'–'],['최소요구두께',tm>0?f2(tm)+' mm':'–'],['측정 포인트',`${s.done} / ${s.n}점`],['종합 판정',LBL[s.w]]];
+    info.forEach(([l,v],i)=>{const x=M+(i%4)*cw,yy=y+Math.floor(i/4)*80;
+      T(600,14,'#5a646e');g.fillText(l,x,yy+22);
+      T(700,21,i===7?SCOL[s.w]:'#101418');fitTxt(g,v,x,yy+52,cw-16);
+      g.fillStyle='#e2e6ea';g.fillRect(M,yy+78,CW,1)});
+    y+=infoH+24;
+    // 표시 사진
+    const ox=M+(CW-iw)/2;g.fillStyle='#0b0e11';g.fillRect(M,y,CW,ih);g.drawImage(img,ox,y,iw,ih);
+    drawMarkers(g,it,ox,y,iw,ih,1.15);
+    y+=ih+28;
+    // 요약
+    const minT=s.min?.t,mg=s.min&&tm>0?s.min.t-tm:null,sw=CW/4;
+    const sums=[['최소 측정 두께',s.min?f2(minT)+' mm':'–',s.min?`포인트 ${s.min.n}${s.min.dir?' · '+s.min.dir:''}`:'측정값 없음','#101418'],
+      ['최대 감육률',s.loss!=null?s.loss.toFixed(1)+'%':'–',`공칭 ${tn>0?f2(tn):'–'} mm 기준`,s.loss!=null&&Math.round(s.loss*10)/10>=40?SCOL.warn:'#101418'],
+      ['여유 (t − t최소)',mg!=null?mg.toFixed(2)+' mm':'–',`최소요구 ${tm>0?f2(tm):'–'} mm`,mg==null?'#101418':mg<0?SCOL.bad:SCOL.ok],
+      ['종합 판정',LBL[s.w],`${s.done}점 측정`,SCOL[s.w]]];
+    g.fillStyle='#ffd84a';g.fillRect(M,y,sw,sumH);
+    g.strokeStyle='#e2e6ea';g.lineWidth=1;g.strokeRect(M+.5,y+.5,CW-1,sumH-1);
+    sums.forEach(([l,v,f,col],i)=>{const x=M+i*sw+18;if(i)g.fillRect(M+i*sw,y,1,sumH);
+      T(600,14,'#3d4650');g.fillText(l,x,y+24);T(800,32,col);fitTxt(g,v,x,y+60,sw-30);T(500,14,'#3d4650');fitTxt(g,f,x,y+92,sw-30);g.fillStyle='#e2e6ea'});
+    y+=sumH+36;
+    // 포인트 표
+    const cols=[['#',64,'left'],['방향',96,'left'],['측정두께(mm)',150,'right'],['감육률',120,'right'],['여유(mm)',120,'right'],['판정',150,'left'],['비고',0,'left']];
+    let cx=M;const xs=cols.map(([,w])=>{const x=cx;cx+=w;return x});cols[6][1]=M+CW-xs[6];
+    g.fillStyle='#f4f6f8';g.fillRect(M,y,CW,48);
+    cols.forEach(([h,w,al],i)=>{T(700,15,'#5a646e',al);g.fillText(h,al==='right'?xs[i]+w-16:xs[i]+(i===5?24:i?0:14),y+24)});
+    y+=48;
+    if(!pts.length){T(500,16,'#5a646e');g.fillText('측정 포인트가 없습니다',M+14,y+rowH/2)}
+    pts.forEach(p=>{const st=stat(p.t,it),cy=y+rowH/2,ls=lossOf(p.t,it),m=tm>0&&p.t>0?p.t-tm:null;
+      g.beginPath();g.arc(M+27,cy,13,0,7);g.fillStyle=SCOL[st];g.fill();T(800,13,'#fff','center');g.fillText(p.n,M+27,cy+1);
+      T(500,16,'#101418');g.fillText(p.dir||'–',xs[1],cy);
+      T(800,18,'#101418','right');g.fillText(f2(p.t),xs[2]+cols[2][1]-16,cy);
+      T(600,16,'#101418','right');g.fillText(ls!=null?ls.toFixed(1)+'%':'–',xs[3]+cols[3][1]-16,cy);
+      g.fillStyle=m!=null&&m<0?SCOL.bad:'#101418';g.fillText(m!=null?m.toFixed(2):'–',xs[4]+cols[4][1]-16,cy);
+      g.beginPath();g.arc(xs[5]+29,cy,5,0,7);g.fillStyle=SCOL[st];g.fill();T(700,16,SCOL[st]);g.fillText(LBL[st],xs[5]+40,cy);
+      T(400,15,'#3d4650');fitTxt(g,p.note||'',xs[6],cy,cols[6][1]-8);
+      g.fillStyle='#e2e6ea';g.fillRect(M,y+rowH-1,CW,1);y+=rowH});
+    if(!pts.length)y+=rowH;
+    y+=28;
+    // 판정 기준, 비고
+    T(500,14,'#5a646e');
+    g.fillText('판정 기준: 측정두께 < 최소요구두께 → 교체 검토 · 감육률 40% 이상 → 주의 · 그 외 양호.   감육률 = (공칭 − 측정) ÷ 공칭',M,y+12);
+    if(it.note)fitTxt(g,'비고: '+it.note,M,y+40,CW);
+    const now=new Date();T(500,13,'#8a939c','right');g.fillText(`작성 ${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')} ${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`,PW-M,y+76);
+    const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.92));
+    saveFile(fname('측정결과_'+(it.tag||'배관')+'_'+(it.date||''))+'.jpg',blob);
+  }catch(e){toast('보고서를 만들지 못했습니다')}
+}
+
+/* 보고용 요약 사진: 고른 기록을 라인번호 순으로 카드 격자에 담는다 */
+async function exportSummary(){
+  const list=items.filter(x=>picked.has(x.id)).sort(nameCmp);if(!list.length)return;
+  const btn=$('#selMake');btn.disabled=true;btn.textContent='만드는 중…';
+  try{
+    try{await document.fonts?.ready}catch(e){}
+    const imgs=await Promise.all(list.map(it=>it.photoUrl?new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=it.photoUrl}):null));
+    const n=list.length,cols=n<=1?1:n<=4?2:n<=9?3:4,M=48,G=28,PW=cols===1?1000:cols===2?1400:cols===3?1800:2200;
+    const cw=(PW-2*M-(cols-1)*G)/cols,ph=Math.round(cw*.75),infoH=150,ch=ph+infoH,rows=Math.ceil(n/cols);
+    const headH=150,footH=90,PH=headH+rows*ch+(rows-1)*G+M+footH;
+    const c=document.createElement('canvas');c.width=PW;c.height=PH;const g=c.getContext('2d');
+    const T=(w,sz,col,al)=>{g.font=`${w} ${sz}px ${CF}`;g.fillStyle=col;g.textAlign=al||'left';g.textBaseline='middle'};
+    const rr=(x,y,w,h,r)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.closePath()};
+    g.fillStyle='#fff';g.fillRect(0,0,PW,PH);
+    g.fillStyle='#101418';g.fillRect(0,0,PW,headH-40);
+    g.beginPath();g.arc(M+11,(headH-40)/2,11,0,7);g.fillStyle='#ffd84a';g.fill();
+    T(800,36,'#fff');g.fillText('배관/장치 두께 측정 결과 요약',M+36,(headH-40)/2);
+    const dates=list.map(x=>x.date).filter(Boolean).sort(),dr=dates.length?(dates[0]===dates[dates.length-1]?dates[0]:dates[0]+' ~ '+dates[dates.length-1]):'';
+    const cnt={ok:0,warn:0,bad:0,none:0};list.forEach(it=>cnt[summary(it).w]++);
+    T(600,19,'#b9c2cb','right');g.fillText([dr,`${n}건`,`양호 ${cnt.ok} · 주의 ${cnt.warn} · 교체 검토 ${cnt.bad}${cnt.none?' · 미입력 '+cnt.none:''}`].filter(Boolean).join('   '),PW-M,(headH-40)/2);
+    list.forEach((it,k)=>{
+      const x=M+(k%cols)*(cw+G),y=headH+Math.floor(k/cols)*(ch+G),s=summary(it),img=imgs[k];
+      g.save();rr(x,y,cw,ch,16);g.clip();
+      g.fillStyle='#eef1f4';g.fillRect(x,y,cw,ph);
+      if(img){const iw=img.naturalWidth,ih=img.naturalHeight,sc=Math.max(cw/iw,ph/ih),sw=cw/sc,sh=ph/sc,sx=(iw-sw)/2,sy=(ih-sh)/2;
+        g.drawImage(img,sx,sy,sw,sh,x,y,cw,ph);
+        g.save();g.beginPath();g.rect(x,y,cw,ph);g.clip();
+        const kk=Math.max(.8,cw/560);
+        (it.points||[]).forEach(p=>{const px=x+(p.x*iw-sx)*sc,py=y+(p.y*ih-sy)*sc;if(px<x||px>x+cw||py<y||py>y+ph)return;
+          const st=stat(p.t,it),r=13*kk;g.beginPath();g.arc(px,py,r,0,7);g.fillStyle=SCOL[st];g.fill();g.lineWidth=2.5*kk;g.strokeStyle='#fff';g.stroke();
+          T(800,12*kk,'#fff','center');g.fillText(p.n,px,py+kk);
+          if(p.t>0){const v=f2(p.t);g.font=`700 ${13*kk}px ${CF}`;const tw=g.measureText(v).width+10*kk;g.fillStyle='rgba(16,20,24,.88)';g.fillRect(px+r+3*kk,py-10*kk,tw,20*kk);T(700,13*kk,'#fff');g.fillText(v,px+r+8*kk,py+kk)}});
+        g.restore()}
+      g.fillStyle='#fff';g.fillRect(x,y+ph,cw,infoH);
+      g.restore();
+      g.strokeStyle='#dfe3e8';g.lineWidth=1.5;rr(x+.75,y+.75,cw-1.5,ch-1.5,16);g.stroke();
+      // 판정 칩
+      g.font=`700 17px ${CF}`;const lb=LBL[s.w],lw=g.measureText(lb).width+40,cx=x+cw-22-lw,cy=y+ph+36;
+      rr(cx,cy-17,lw,34,17);g.fillStyle=s.w==='bad'?'#fde8eb':s.w==='warn'?'#fdf1dc':s.w==='ok'?'#e5f3ea':'#eef1f4';g.fill();
+      g.beginPath();g.arc(cx+17,cy,5,0,7);g.fillStyle=SCOL[s.w];g.fill();T(700,17,SCOL[s.w]==='#101418'?'#5a646e':SCOL[s.w]);g.fillText(lb,cx+28,cy+1);
+      T(700,26,'#101418');fitTxt(g,it.tag||'라인번호 미입력',x+22,cy,cw-lw-60);
+      T(500,17,'#5a646e');fitTxt(g,[it.loc,[it.nps,it.sch].filter(Boolean).join(' '),it.date].filter(Boolean).join(' · '),x+22,y+ph+76,cw-44);
+      const by=y+ph+118;let bx=x+22;const seg=(t,w,sz,col)=>{T(w,sz,col);g.fillText(t,bx,by);bx+=g.measureText(t).width};
+      seg('최소 ',500,17,'#5a646e');seg(s.min?f2(s.min.t):'–',800,30,'#101418');seg(' mm · ',500,17,'#5a646e');seg(`감육 ${s.loss!=null?s.loss.toFixed(1)+'%':'–'}`,700,17,'#101418');seg(` · ${s.n}점`,500,17,'#5a646e');
+    });
+    const fy=PH-footH/2;T(500,16,'#5a646e');g.fillText('판정 기준: 측정두께 < 최소요구두께 → 교체 검토 · 감육률 40% 이상 → 주의 · 그 외 양호.   감육률 = (공칭 − 측정) ÷ 공칭 (측정값이 공칭보다 크면 0)',M,fy);
+    const now=new Date(),pd=v=>String(v).padStart(2,'0');T(500,15,'#8a939c','right');g.fillText(`작성 ${now.getFullYear()}-${pd(now.getMonth()+1)}-${pd(now.getDate())} ${pd(now.getHours())}:${pd(now.getMinutes())}`,PW-M,fy);
+    const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.9));
+    await saveFile(`점검결과_요약_${now.getFullYear()}${pd(now.getMonth()+1)}${pd(now.getDate())}_${n}건.jpg`,blob);
+  }catch(e){toast('보고용 사진을 만들지 못했습니다')}
+  finally{btn.textContent='보고용 사진 만들기';btn.disabled=!picked.size}
+}
+$('#selMake').onclick=exportSummary;
+$('#selCancel').onclick=()=>{selMode=false;picked.clear();renderList()};
+$('#selAll').onclick=()=>{if(picked.size===items.length)picked.clear();else items.forEach(x=>picked.add(x.id));renderList()};
+async function exportImg(){
+  const it=getIt();if(!it?.photoUrl)return;
+  try{
+    const img=await new Promise((r,j)=>{const i=new Image();i.onload=()=>r(i);i.onerror=j;i.src=it.photoUrl});
+    const W=img.naturalWidth,H=img.naturalHeight,k=Math.max(W,H)/900,band=Math.round(84*k);
+    const c=document.createElement('canvas');c.width=W;c.height=H+band;const g=c.getContext('2d');
+    g.drawImage(img,0,0);
+    drawMarkers(g,it,0,0,W,H,k);
+    const s=summary(it);g.fillStyle='#101418';g.fillRect(0,H,W,band);g.fillStyle='#fff';g.textAlign='left';g.textBaseline='middle';g.font=`700 ${18*k}px Manrope,"IBM Plex Sans KR",sans-serif`;
+    const fitText=(txt,y)=>{const max=W-32*k;let t=txt;while(t.length>4&&g.measureText(t).width>max)t=t.slice(0,-2);if(t!==txt)t=t.slice(0,-1)+'…';g.fillText(t,16*k,y)};
+    fitText(`${it.tag||'라인번호 미입력'}  ${[it.nps,it.sch].filter(Boolean).join(' ')}  ${it.date||''}`,H+band*0.3);
+    g.font=`700 ${16*k}px Manrope,"IBM Plex Sans KR",sans-serif`;
+    fitText(`공칭 ${+it.tnom>0?f2(it.tnom):'–'} mm · 최소요구 ${+it.tmin>0?f2(it.tmin):'–'} mm · 최소측정 ${s.min?f2(s.min.t):'–'} mm (P${s.min?.n??'-'}) · ${LBL[s.w]}`,H+band*0.72);
+    const blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.9));
+    saveFile(fname((it.tag||'배관')+'_'+(it.date||''))+'.jpg',blob);
+  }catch(e){toast('사진을 만들지 못했습니다')}
+}
+
+boot();
+}
+</script>
+
+</body></html>
