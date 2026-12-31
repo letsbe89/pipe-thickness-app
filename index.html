@@ -157,6 +157,7 @@ summary{font-size:18px;font-weight:700;padding:10px 0;cursor:pointer}
 <div class="toast" id="toast" hidden><span id="toastMsg"></span><button id="toastAct" hidden>되돌리기</button></div>
 <input type="file" id="camIn" accept="image/*" capture="environment" hidden>
 <input type="file" id="albIn" accept="image/*" hidden>
+<input type="file" id="impIn" accept=".json,application/json" hidden>
 
 <script>
 {
@@ -184,19 +185,36 @@ const getIt=()=>items.find(x=>x.id===cur);
 let tt;function toast(msg,act){$('#toastMsg').textContent=msg;const b=$('#toastAct');b.hidden=!act;b.onclick=()=>{act&&act();$('#toast').hidden=true};$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('#toast').hidden=true,act?6000:3500)}
 
 /* ---------- storage ---------- */
+/* 기기 저장: 사진이 많아도 되도록 IndexedDB 사용. 막혀 있으면 화면을 닫을 때까지만 메모리에 보관 */
 function localStore(){
-  const K='pipe-ut-v1',subs=[];
-  let mem=null;
-  const read=()=>{if(mem)return JSON.parse(JSON.stringify(mem));try{return JSON.parse(localStorage.getItem(K))||[]}catch(e){mem=[];return[]}};
-  const write=a=>{if(mem){mem=a;return true}try{localStorage.setItem(K,JSON.stringify(a));return true}catch(e){toast('기기 저장 공간이 부족합니다. 오래된 기록을 삭제하세요.');return false}};
-  const emit=()=>subs.forEach(f=>f(read()));
-  return{kind:'local',subscribe(f){subs.push(f);f(read())},
-    async add(d){const a=read(),id='L'+Date.now().toString(36);a.unshift({...d,id});if(!write(a))throw{message:'저장 공간 부족'};emit();return id},
-    async update(id,p){const a=read(),i=a.findIndex(x=>x.id===id);if(i<0)return;a[i]={...a[i],...p};write(a);emit()},
-    async remove(id){write(read().filter(x=>x.id!==id));emit()},
+  const subs=[],cache=new Map();
+  const ready=new Promise(r=>{try{const q=indexedDB.open('pipe-ut',1);q.onupgradeneeded=()=>q.result.createObjectStore('inspections',{keyPath:'id'});q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch(e){r(null)}})
+    .then(async d=>{if(!d){toast('이 브라우저에서는 저장할 수 없습니다. 시크릿 모드를 끄고 다시 여세요.');return null}
+      const all=await new Promise((r,j)=>{const q=d.transaction('inspections').objectStore('inspections').getAll();q.onsuccess=()=>r(q.result);q.onerror=()=>j(q.error)});
+      all.forEach(x=>cache.set(x.id,x));navigator.storage?.persist?.().catch(()=>{});return d});
+  const run=async f=>{const d=await ready;if(!d)throw new Error('이 브라우저에서는 저장할 수 없습니다');await new Promise((r,j)=>{const t=d.transaction('inspections','readwrite');f(t.objectStore('inspections'));t.oncomplete=()=>r();t.onerror=t.onabort=()=>j(new Error('기기 저장 공간이 부족합니다'))})};
+  const emit=()=>subs.forEach(f=>f([...cache.values()].map(x=>({...x}))));
+  return{kind:'local',subscribe(f){subs.push(f);ready.then(emit,()=>{toast('저장된 기록을 불러오지 못했습니다');emit()})},
+    async add(d){const x={...d,id:'L'+Date.now().toString(36)+Math.random().toString(36).slice(2,8)};await run(o=>o.put(x));cache.set(x.id,x);emit();return x.id},
+    async update(id,p){const old=cache.get(id);if(!old)return;const x={...old,...p};await run(o=>o.put(x));cache.set(id,x);emit()},
+    async remove(id){await run(o=>o.delete(id));cache.delete(id);emit()},
+    async merge(list){const use=list.filter(x=>!cache.has(x.id)||(cache.get(x.id).updatedAt||0)<x.updatedAt);await run(o=>use.forEach(x=>o.put(x)));use.forEach(x=>cache.set(x.id,x));emit();return use.length},
     async upload(blob){const url=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(blob)});return{id:'',url}},
     async unupload(){}};
 }
+/* 기록 주고받기: 사진까지 담은 파일로 내보내고, 다른 기기에서 가져와 합친다 */
+function exportRecords(){const d=new Date(),z=v=>String(v).padStart(2,'0');
+  saveFile(`두께측정기록_${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}_${items.length}건.json`,new Blob([JSON.stringify({app:'pipe-ut',version:1,items})],{type:'application/json'}))}
+function cleanRecord(x){
+  const n=v=>isFinite(+v)&&+v>0?+v:null,t=v=>String(v??'').slice(0,500),u=v=>Math.min(1,Math.max(0,+v||0));
+  if(!x||typeof x.id!=='string'||!/^[\w-]{1,80}$/.test(x.id))return null;
+  return{id:x.id,tag:t(x.tag),loc:t(x.loc),nps:t(x.nps),sch:t(x.sch),mat:t(x.mat),tnom:n(x.tnom),tmin:n(x.tmin),date:t(x.date),by:t(x.by),note:t(x.note),photoId:'',photoUrl:/^data:image\/(jpeg|png|webp);base64,/.test(x.photoUrl)?x.photoUrl:'',pw:n(x.pw),ph:n(x.ph),createdAt:n(x.createdAt)||Date.now(),updatedAt:n(x.updatedAt)||1,
+    points:(Array.isArray(x.points)?x.points:[]).map((q,i)=>({n:Math.floor(n(q.n)||i+1),x:u(q.x),y:u(q.y),t:n(q.t),dir:t(q.dir),note:t(q.note)}))};
+}
+$('#impIn').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f||!store?.merge)return;
+  try{const j=JSON.parse(await f.text());if(j.app!=='pipe-ut'||!Array.isArray(j.items))throw new Error('두께 측정 기록 파일이 아닙니다');
+    const list=j.items.map(cleanRecord).filter(Boolean),k=await store.merge(list);toast(`${k}건 가져옴${list.length>k?` · ${list.length-k}건은 이미 최신`:''}`)}
+  catch(err){toast('가져오지 못했습니다: '+(err instanceof SyntaxError?'파일 형식이 다릅니다':err.message))}};
 function cloudStore(db,assets){
   const col=db.collection('inspections');
   return{kind:'cloud',subscribe(f,err){col.onSnapshot(s=>f(s.docs.map(d=>({...d.data(),id:d.id}))),err)},
@@ -260,7 +278,7 @@ async function intake(file){
   toast('사진 저장 중…');
   try{
     const local=store.kind==='local';
-    const {blob,w,h}=await shrink(file,local?1280:2400,local?.72:.85);
+    const {blob,w,h}=await shrink(file,local?1800:2400,local?.8:.85);
     const up=await store.upload(blob);
     if(replaceFor){const it=items.find(x=>x.id===replaceFor);const old=it?.photoId;save(replaceFor,{photoId:up.id,photoUrl:up.url,pw:w,ph:h});store.unupload(old);replaceFor=null;toast('사진을 교체했습니다');refreshDetail(true);return}
     const now=Date.now(),today=new Date(now-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
@@ -304,18 +322,20 @@ function renderList(){
   if(!loaded){v.innerHTML='<p class="empty">불러오는 중…</p>';return}
   if(!items.length){
     v.innerHTML=`<div class="hero"><div><h2>배관 사진에 두께를 찍어 기록하세요</h2><ol><li>현장에서 배관 사진을 찍습니다.</li><li>측정한 위치를 사진에서 누르고 UT 두께(mm)를 입력합니다.</li><li>공칭·최소요구두께 대비 감육률과 판정이 바로 표시됩니다.</li></ol>
-    <div class="row"><button class="pri" data-a="cam" ${canPhoto?'':'disabled'}>사진 촬영으로 시작</button><button data-a="alb" ${canPhoto?'':'disabled'}>앨범에서 선택</button></div>
+    <div class="row"><button class="pri" data-a="cam" ${canPhoto?'':'disabled'}>사진 촬영으로 시작</button><button data-a="alb" ${canPhoto?'':'disabled'}>앨범에서 선택</button>${store?.kind==='local'?'<button data-a="imp">기록 가져오기</button>':''}</div>
     ${canPhoto?'':'<p class="hintline">이 보기에는 사진 추가 권한이 없습니다. 소유자에게 편집 권한을 요청하세요.</p>'}</div>${PIPE_SVG}</div>`;
     v.querySelector('[data-a=cam]').onclick=()=>$('#btnCam').click();
+    v.querySelector('[data-a=imp]')?.addEventListener('click',()=>$('#impIn').click());
     v.querySelector('[data-a=alb]').onclick=()=>$('#btnAlb').click();
     selMode=false;drawSelBar();return;
   }
-  v.innerHTML=`<div class="dtop"><div style="margin-right:auto"><h2>측정 기록</h2><p class="sub" style="margin:0">${items.length}건</p></div><span class="seg" role="group" aria-label="정렬">${[['new','최신순'],['name','이름순']].map(([k,l])=>`<button data-sort="${k}" aria-pressed="${sortBy===k}">${l}</button>`).join('')}</span>${dl?'<button id="csvAll">전체 CSV 저장</button><button id="pickStart">보고용 사진</button>':''}</div>
+  v.innerHTML=`<div class="dtop"><div style="margin-right:auto"><h2>측정 기록</h2><p class="sub" style="margin:0">${items.length}건</p></div><span class="seg" role="group" aria-label="정렬">${[['new','최신순'],['name','이름순']].map(([k,l])=>`<button data-sort="${k}" aria-pressed="${sortBy===k}">${l}</button>`).join('')}</span>${dl?'<button id="csvAll">전체 CSV 저장</button><button id="pickStart">보고용 사진</button>':''}${store?.kind==='local'?'<button id="recExp">기록 내보내기</button><button id="recImp">기록 가져오기</button>':''}</div>${store?.kind==='local'?'<p class="hintline" style="margin:0 0 14px">기록은 이 기기의 브라우저에만 저장됩니다. 전달하거나 백업하려면 기록 내보내기를 누르세요.</p>':''}
   <div class="cards">${sorted().map(it=>{const s=summary(it),on=picked.has(it.id);return`<button class="card${selMode?' pickable':''}${selMode&&on?' on':''}" data-id="${esc(it.id)}" ${selMode?`aria-pressed="${on}"`:''}><div class="th">${selMode?'<span class="pick" aria-hidden="true">✓</span>':''}${it.photoUrl?`<img src="${esc(it.photoUrl)}" alt="" loading="lazy">`:''}${(it.points||[]).map(p=>`<i style="left:${p.x*100}%;top:${p.y*100}%;background:var(--${stat(p.t,it)==='none'?'mut':stat(p.t,it)+'f'})"></i>`).join('')}</div>
     <div class="cb"><div class="tt"><b>${esc(it.tag||'라인번호 미입력')}</b><span class="chip c-${s.w}">${LBL[s.w]}</span></div><small>${esc([it.loc,it.nps&&it.nps+' '+(it.sch||''),it.date].filter(Boolean).join(' · '))}</small>
     <div class="kv"><small>최소 </small><strong>${s.min?f2(s.min.t):'–'}</strong><small> mm · <span class="lossv">감육 ${s.loss!=null?s.loss.toFixed(1)+'%':'–'}</span> · ${s.n}점</small></div></div></button>`}).join('')}</div>`;
   v.querySelectorAll('.card').forEach(b=>b.onclick=()=>{if(!selMode)return open(b.dataset.id);const id=b.dataset.id;picked.has(id)?picked.delete(id):picked.add(id);renderList()});
   $('#pickStart')&&($('#pickStart').onclick=()=>{selMode=true;picked.clear();renderList()});
+  $('#recExp')&&($('#recExp').onclick=exportRecords);$('#recImp')&&($('#recImp').onclick=()=>$('#impIn').click());
   drawSelBar();
   $('#csvAll')&&($('#csvAll').onclick=()=>exportCSV(sorted(),'배관두께_전체'));
   v.querySelectorAll('[data-sort]').forEach(b=>b.onclick=()=>{sortBy=b.dataset.sort;try{localStorage.setItem('pipe-ut-sort',sortBy)}catch(e){}renderList()});
